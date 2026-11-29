@@ -77,6 +77,18 @@ test('clean checkout fast-forwards without stashing or requiring Docker',t=>{
  assert.equal(result.status,0,result.stderr);assert.equal(f.git(f.repo,'rev-parse','HEAD'),target);assert.equal(f.read('app.go'),'new source\n');assert.equal(f.backups().length,0);assert.ok(!fs.existsSync(path.join(f.repo,'docker-checks.log')));
 });
 
+test('mode changes from a server transfer do not block a source update',t=>{
+ if(process.platform==='win32'){t.skip('Windows filesystems do not reliably expose executable mode changes');return;}
+ const f=fixture(t);
+ f.git(f.repo,'config','core.filemode','true');
+ fs.chmodSync(path.join(f.repo,'app.go'),0o755);
+ assert.match(f.git(f.repo,'status','--short','--','app.go'),/app\.go/);
+ const target=f.remote({'app.go':'new source\n'}),result=f.run();
+ assert.equal(result.status,0,result.stdout+'\n'+result.stderr);
+ assert.equal(f.git(f.repo,'rev-parse','HEAD'),target);
+ assert.equal(f.read('app.go'),'new source\n');
+});
+
 test('local Compose and Caddy settings survive updates and repeated runs',t=>{
  const f=fixture(t),compose=baseCompose.replace('container_name: link-bot','container_name: custom-bot'),caddy=baseCaddy.replace('{$PUBLIC_HOST:localhost}','my.example.test');
  f.local('docker-compose.yaml',compose);f.local('Caddyfile',caddy);f.local('.env','PRIVATE_TEST_VALUE=kept\n');f.local('custom-banner.png','user image');
@@ -113,6 +125,7 @@ test('concurrent user edits stop the update without overwriting the new edit',t=
 for(const staged of [false,true])test(`source edits and ${staged?'staged':'unstaged'} changes stay untouched`,t=>{
  const f=fixture(t);f.local(staged?'docker-compose.yaml':'app.go',staged?baseCompose.replace('UTC','Europe/Moscow'):'local code\n');if(staged)f.git(f.repo,'add','docker-compose.yaml');
  const result=f.run();assert.equal(result.status,20,result.stderr);assert.equal(f.git(f.repo,'rev-parse','HEAD'),f.head);if(staged)assert.equal(f.git(f.repo,'diff','--cached','--name-only'),'docker-compose.yaml');else assert.equal(f.read('app.go'),'local code\n');
+ if(!staged)assert.match(result.stderr,/app\.go/);
 });
 
 test('agent refresh starts inactive services, replaces idle old agents, and keeps its own job alive',t=>{

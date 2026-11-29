@@ -9,8 +9,11 @@ if ! git diff --cached --quiet || [[ -n $(git ls-files --unmerged) ]]; then
   printf 'Обновление остановлено: в Git есть подготовленные изменения или неразрешённые конфликты.\n' >&2
   exit 20
 fi
-if [[ -n $(git status --porcelain --untracked-files=no -- . ':(exclude)docker-compose.yaml' ':(exclude)Caddyfile') ]]; then
+source_changes=$(git -c core.filemode=false status --short --untracked-files=no -- . ':(exclude)docker-compose.yaml' ':(exclude)Caddyfile')
+if [[ -n $source_changes ]]; then
   printf 'Обновление остановлено: изменены исходники. Локальные настройки docker-compose.yaml и Caddyfile разрешены.\n' >&2
+  printf 'Отличающиеся файлы:\n%s\n' "$source_changes" >&2
+  printf 'Проверьте их через git diff перед обновлением; скрипт не удаляет локальные изменения.\n' >&2
   exit 20
 fi
 git fetch --tags --force origin
@@ -23,7 +26,7 @@ fi
 
 changed=()
 for file in docker-compose.yaml Caddyfile; do
-  if ! git diff --quiet HEAD -- "$file"; then
+  if ! git -c core.filemode=false diff --quiet HEAD -- "$file"; then
     if [[ ! -f $file || -L $file ]]; then
       printf 'Обновление остановлено: %s должен быть обычным файлом.\n' "$file" >&2
       exit 20
@@ -32,7 +35,7 @@ for file in docker-compose.yaml Caddyfile; do
   fi
 done
 if ((${#changed[@]} == 0)); then
-  git merge --ff-only "$target"
+  git -c core.filemode=false merge --ff-only "$target"
   exit 0
 fi
 
@@ -96,7 +99,7 @@ if [[ $(git rev-parse HEAD) != "$before" ]]; then
 fi
 restore_needed=true
 for file in "${changed[@]}"; do cat "$backup/$file.base" > "$file"; done
-git merge --ff-only "$target"
+git -c core.filemode=false merge --ff-only "$target"
 for file in "${changed[@]}"; do cat "$backup/$file.merged" > "$file"; done
 restore_needed=false
 printf 'Локальные настройки сохранены и объединены с новой версией.\n'
