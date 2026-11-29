@@ -86,17 +86,32 @@ func (h Handler) CreateCustomerIfNotExistMiddleware(next bot.HandlerFunc) bot.Ha
 
 func (h Handler) SuspiciousUserFilterMiddleware(next bot.HandlerFunc) bot.HandlerFunc {
 	return func(ctx context.Context, b *bot.Bot, update *models.Update) {
+		if update == nil {
+			return
+		}
 		var userID int64
 		var chatID int64
 		var langCode string
 
 		if update.Message != nil {
+			if update.Message.From == nil {
+				return
+			}
 			userID = update.Message.From.ID
 			chatID = update.Message.Chat.ID
 			langCode = update.Message.From.LanguageCode
 		} else if update.CallbackQuery != nil {
+			var accessible bool
+			chatID, accessible = callbackMessageChatID(update.CallbackQuery)
+			if !accessible {
+				_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{
+					CallbackQueryID: update.CallbackQuery.ID,
+					Text:            "Меню больше недоступно. Откройте его заново.",
+					ShowAlert:       true,
+				})
+				return
+			}
 			userID = update.CallbackQuery.From.ID
-			chatID = update.CallbackQuery.Message.Message.Chat.ID
 			langCode = update.CallbackQuery.From.LanguageCode
 		} else {
 			next(ctx, b, update)
@@ -146,4 +161,11 @@ func (h Handler) SuspiciousUserFilterMiddleware(next bot.HandlerFunc) bot.Handle
 
 		next(ctx, b, update)
 	}
+}
+
+func callbackMessageChatID(callback *models.CallbackQuery) (int64, bool) {
+	if callback == nil || callback.Message.Message == nil {
+		return 0, false
+	}
+	return callback.Message.Message.Chat.ID, true
 }
