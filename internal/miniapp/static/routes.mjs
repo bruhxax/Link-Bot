@@ -13,7 +13,11 @@ export const ADMIN_SECTIONS = Object.freeze([
   "trial", "grace", "maintenance", "ai", "push", "smtp",
 ]);
 
-export function readAppRoute({ pathname = "/", search = "", adminDedicated = false } = {}) {
+export function pageFromStartParam(value) {
+  return String(value || "").trim() === "setup" ? "setup" : "";
+}
+
+export function readAppRoute({ pathname = "/", search = "", adminDedicated = false, startParam = "" } = {}) {
   const query = new URLSearchParams(search);
   const path = pathname.replace(/^\/+|\/+$/g, "");
   const legacy = path === "mini-app" || !path;
@@ -31,7 +35,7 @@ export function readAppRoute({ pathname = "/", search = "", adminDedicated = fal
   }
   const page = Object.keys(CUSTOMER_ROUTES).find(key => CUSTOMER_ROUTES[key] === cabinetPath);
   if (page) return { page, section: "home" };
-  if (legacy || path === "cabinet") return { page: query.get("page") || "", section: query.get("section") || "", customPageID: query.get("customPageID") || "" };
+  if (legacy || path === "cabinet") return { page: query.get("page") || pageFromStartParam(startParam || query.get("tgWebAppStartParam")), section: query.get("section") || "", customPageID: query.get("customPageID") || "" };
   return null;
 }
 

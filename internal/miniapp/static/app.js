@@ -77,7 +77,7 @@ const cabinetBaseURL = document.querySelector('meta[name="cabinet-base-url"]')?.
 const adminEntry = document.querySelector('meta[name="admin-entry"]')?.content === "on";
 const adminDedicated = Boolean(adminBaseURL && window.location.origin === adminBaseURL);
 const cabinetDedicated = Boolean(cabinetBaseURL && window.location.origin === cabinetBaseURL);
-const entryRoute = readAppRoute({ pathname: window.location.pathname, search: window.location.search, adminDedicated });
+const entryRoute = readAppRoute({ pathname: window.location.pathname, search: window.location.search, adminDedicated, startParam: tg?.initDataUnsafe?.start_param });
 const pwaServiceWorkerScope = "/";
 
 const previewMode = (() => {
@@ -20901,7 +20901,7 @@ function getEntryPage() {
     const saved = requested || (isPageReload() ? readSetting(STORAGE_KEYS.page, "admin") : "admin");
     return ["support", "servers", "reviews"].includes(saved) ? saved : "admin";
   }
-  const requested = entryRoute?.page;
+	const requested = entryRoute?.page;
   const page = requested || (isPageReload() ? readSetting(STORAGE_KEYS.page, "dashboard") : "dashboard");
   if (page === "admin" && adminBaseURL && !adminDedicated && !previewMode) {
     const section = entryRoute?.section || "home";

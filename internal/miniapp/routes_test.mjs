@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
-import { CUSTOMER_ROUTES, ADMIN_SECTIONS, readAppRoute, appRoutePath, cabinetNavigationURL, browserLogoutURL } from "./static/routes.mjs";
+import { CUSTOMER_ROUTES, ADMIN_SECTIONS, readAppRoute, appRoutePath, cabinetNavigationURL, browserLogoutURL, pageFromStartParam } from "./static/routes.mjs";
+
+test("main mini app setup deep link selects the setup page", () => {
+  assert.equal(pageFromStartParam("setup"), "setup");
+  assert.equal(pageFromStartParam("payment_return_123_paid"), "");
+  assert.equal(pageFromStartParam("unknown"), "");
+  assert.equal(readAppRoute({ pathname: "/mini-app/", startParam: "setup" }).page, "setup");
+  assert.equal(readAppRoute({ pathname: "/mini-app/", search: "?tgWebAppStartParam=setup" }).page, "setup");
+  assert.equal(readAppRoute({ pathname: "/mini-app/", search: "?page=buy&tgWebAppStartParam=setup" }).page, "buy");
+});
 
 test("all cabinet sections have clean reloadable routes, with or without a subdomain", () => {
   for (const [page, route] of Object.entries(CUSTOMER_ROUTES)) {
