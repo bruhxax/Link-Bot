@@ -34,6 +34,10 @@ const baseCaddy=`{$PUBLIC_HOST:localhost} {
   reverse_proxy bot:8080
 }
 `;
+const baseCaddyStart=`#!/bin/sh
+set -eu
+echo base
+`;
 
 function command(cwd,exe,args){
  const result=spawnSync(exe,args,{cwd,encoding:'utf8',windowsHide:true});
@@ -47,7 +51,7 @@ function fixture(t){
  const git=(cwd,...args)=>command(cwd,'git',args);
  git(origin,'init','--initial-branch=main');git(origin,'config','user.name','Update Test');git(origin,'config','user.email','update@example.test');git(origin,'config','core.autocrlf','false');
  const write=(cwd,file,value)=>fs.writeFileSync(path.join(cwd,file),value);
- write(origin,'docker-compose.yaml',baseCompose);write(origin,'Caddyfile',baseCaddy);write(origin,'app.go','old source\n');
+ write(origin,'docker-compose.yaml',baseCompose);write(origin,'Caddyfile',baseCaddy);write(origin,'caddy-start.sh',baseCaddyStart);write(origin,'app.go','old source\n');
  git(origin,'add','.');git(origin,'commit','-m','base');git(root,'-c','core.autocrlf=false','clone',origin,repo);git(repo,'config','core.autocrlf','false');
  const head=git(repo,'rev-parse','HEAD');
  const bin=path.join(repo,'test-bin');fs.mkdirSync(bin);
@@ -99,6 +103,30 @@ test('local Compose and Caddy settings survive updates and repeated runs',t=>{
  const backups=f.backups();assert.equal(backups.length,1);assert.equal(fs.readFileSync(path.join(backups[0],'docker-compose.yaml.local'),'utf8'),compose);assert.equal(fs.readFileSync(path.join(backups[0],'Caddyfile.local'),'utf8'),caddy);
  assert.match(f.read('docker-checks.log'),/config --quiet/);assert.match(f.read('docker-checks.log'),/caddy adapt/);
  assert.equal(f.git(f.repo,'stash','list'),'');assert.equal(f.run().status,0);assert.equal(f.git(f.repo,'rev-parse','HEAD'),target);
+});
+
+test('local Caddy launcher settings merge with an upstream update',t=>{
+ const f=fixture(t),local=baseCaddyStart.replace('echo base','echo local\necho base');
+ f.local('caddy-start.sh',local);
+ const target=f.remote({'caddy-start.sh':baseCaddyStart.replace('echo base','echo base\necho upstream')});
+ const result=f.run();
+ assert.equal(result.status,0,result.stdout+'\n'+result.stderr);
+ assert.equal(f.git(f.repo,'rev-parse','HEAD'),target);
+ assert.match(f.read('caddy-start.sh'),/echo local/);
+ assert.match(f.read('caddy-start.sh'),/echo upstream/);
+ assert.equal(f.backups().length,1);
+ assert.equal(fs.readFileSync(path.join(f.backups()[0],'caddy-start.sh.local'),'utf8'),local);
+});
+
+test('invalid merged Caddy launcher leaves the checkout untouched',t=>{
+ const f=fixture(t),invalid=baseCaddyStart+'if true; then\n';
+ f.local('caddy-start.sh',invalid);
+ f.remote({'app.go':'new source\n'});
+ const result=f.run();
+ assert.equal(result.status,22,result.stdout+'\n'+result.stderr);
+ assert.equal(f.read('caddy-start.sh'),invalid);
+ assert.equal(f.git(f.repo,'rev-parse','HEAD'),f.head);
+ assert.match(result.stderr,/caddy-start\.sh/);
 });
 
 test('conflicting config leaves all live files and HEAD unchanged',t=>{

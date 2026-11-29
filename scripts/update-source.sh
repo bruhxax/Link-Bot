@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# update.sh holds the update lock. Resolve only the two deployment configs;
-# source edits and staged changes require a deliberate manual review.
+# update.sh holds the update lock. Merge deployment configs and the Caddy
+# launcher; all other source edits and staged changes require manual review.
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 if ! git diff --cached --quiet || [[ -n $(git ls-files --unmerged) ]]; then
   printf 'Обновление остановлено: в Git есть подготовленные изменения или неразрешённые конфликты.\n' >&2
   exit 20
 fi
-source_changes=$(git -c core.filemode=false status --short --untracked-files=no -- . ':(exclude)docker-compose.yaml' ':(exclude)Caddyfile')
+source_changes=$(git -c core.filemode=false status --short --untracked-files=no -- . ':(exclude)docker-compose.yaml' ':(exclude)Caddyfile' ':(exclude)caddy-start.sh')
 if [[ -n $source_changes ]]; then
-  printf 'Обновление остановлено: изменены исходники. Локальные настройки docker-compose.yaml и Caddyfile разрешены.\n' >&2
+  printf 'Обновление остановлено: изменены исходники. Локальные настройки docker-compose.yaml, Caddyfile и caddy-start.sh разрешены.\n' >&2
   printf 'Отличающиеся файлы:\n%s\n' "$source_changes" >&2
   printf 'Проверьте их через git diff перед обновлением; скрипт не удаляет локальные изменения.\n' >&2
   exit 20
@@ -25,7 +25,7 @@ if ! git merge-base --is-ancestor "$before" "$target"; then
 fi
 
 changed=()
-for file in docker-compose.yaml Caddyfile; do
+for file in docker-compose.yaml Caddyfile caddy-start.sh; do
   if ! git -c core.filemode=false diff --quiet HEAD -- "$file"; then
     if [[ ! -f $file || -L $file ]]; then
       printf 'Обновление остановлено: %s должен быть обычным файлом.\n' "$file" >&2
@@ -78,6 +78,10 @@ if [[ ! -f $compose ]]; then
 fi
 if ! docker compose --project-directory "$repo_root" -f "$compose" config --quiet > "$backup/compose-check.log" 2>&1; then
   printf 'Проверка объединённого Compose не прошла. Рабочие файлы не изменены. Журнал: %s/compose-check.log\n' "$backup" >&2
+  exit 22
+fi
+if [[ -f $backup/caddy-start.sh.merged ]] && ! sh -n "$backup/caddy-start.sh.merged" > "$backup/caddy-start-check.log" 2>&1; then
+  printf 'Проверка объединённого caddy-start.sh не прошла. Рабочие файлы не изменены. Журнал: %s/caddy-start-check.log\n' "$backup" >&2
   exit 22
 fi
 if [[ -f $backup/Caddyfile.merged ]] && [[ $(docker inspect --format '{{.State.Running}}' link-bot-caddy 2>/dev/null || true) == true ]]; then
