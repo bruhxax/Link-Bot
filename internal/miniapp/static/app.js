@@ -7219,6 +7219,7 @@ function renderAdminBroadcastButton(button, index, disabled, english) {
 		["url", english ? "Link" : "Ссылка"],
 		["promo", english ? "Promo code" : "Промокод"],
 		["main", english ? "Main screen" : "Главное меню"],
+		["setup", english ? "Subscription page" : "Страница подписки"],
 		["reviews", english ? "Reviews" : "Отзывы"],
 		["referrals", english ? "Referral program" : "Реферальная система"],
 		["login_methods", english ? "Login methods" : "Способы входа"],
@@ -7820,7 +7821,7 @@ function renderAdminGiftMessageEditor(kind, title, message) {
 
 function renderAdminGiftButton(kind, button, index) {
 	const typeOptions = [
-		["gift", "Ссылка на подарок"], ["url", "Ссылка"], ["main", "Главное меню"], ["reviews", "Отзывы"],
+		["gift", "Ссылка на подарок"], ["url", "Ссылка"], ["main", "Главное меню"], ["setup", "Страница подписки"], ["reviews", "Отзывы"],
 		["referrals", "Реферальная система"], ["login_methods", "Способы входа"], ["support", "Поддержка"], ["devices", "Докупить устройства"],
 	];
 	const allowed = typeOptions.map(([value]) => value);
@@ -13495,7 +13496,7 @@ function bindRootActions() {
 			button[giftField] = target.value;
 			state.adminSettingsDirty = true;
 			if (giftField === "type") {
-				const allowed = ["gift", "url", "main", "reviews", "referrals", "login_methods", "support", "devices"];
+				const allowed = ["gift", "url", "main", "setup", "reviews", "referrals", "login_methods", "support", "devices"];
 				button.type = allowed.includes(target.value) ? target.value : "main";
 				if (button.type !== "url") button.url = "";
 				render({ preserveScroll: true });

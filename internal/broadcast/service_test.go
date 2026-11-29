@@ -166,7 +166,7 @@ func TestValidateButtonsRejectsDuplicateID(t *testing.T) {
 func TestValidateButtonsAcceptsMiniAppDestinations(t *testing.T) {
 	t.Parallel()
 
-	types := []string{"main", "reviews", "referrals", "login_methods", "support", "devices"}
+	types := []string{"main", "setup", "reviews", "referrals", "login_methods", "support", "devices"}
 	for _, buttonType := range types {
 		t.Run(buttonType, func(t *testing.T) {
 			t.Parallel()
@@ -178,6 +178,21 @@ func TestValidateButtonsAcceptsMiniAppDestinations(t *testing.T) {
 				t.Fatalf("unexpected buttons for %q: %+v", buttonType, buttons)
 			}
 		})
+	}
+}
+
+func TestSetupButtonOpensMiniApp(t *testing.T) {
+	buttons, err := ValidateButtons([]database.BroadcastButton{{Type: "setup", Text: "Страница подписки", URL: "https://example.com/old", PromoCode: "OLD"}})
+	if err != nil {
+		t.Fatalf("ValidateButtons() error = %v", err)
+	}
+	if buttons[0].URL != "" || buttons[0].PromoCode != "" {
+		t.Fatalf("setup button retained unrelated fields: %+v", buttons[0])
+	}
+	markup := buildKeyboard(buttons).(*models.InlineKeyboardMarkup)
+	button := markup.InlineKeyboard[0][0]
+	if button.WebApp == nil || button.URL != "" {
+		t.Fatalf("setup button must launch a Mini App: %+v", button)
 	}
 }
 

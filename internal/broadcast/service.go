@@ -551,7 +551,7 @@ func ValidateButtons(buttons []database.BroadcastButton) ([]database.BroadcastBu
 				return nil, fmt.Errorf("%w: invalid promo code", ErrInvalidButton)
 			}
 			item.URL = ""
-		case "main", "reviews", "referrals", "login_methods", "support", "devices":
+		case "main", "setup", "reviews", "referrals", "login_methods", "support", "devices":
 			item.URL = ""
 			item.PromoCode = ""
 		default:
@@ -605,6 +605,8 @@ func buildKeyboard(buttons []database.BroadcastButton) models.ReplyMarkup {
 			button.WebApp = &models.WebAppInfo{URL: miniAppPageURL("buy", map[string]string{"promo": database.NormalizePromoCode(item.PromoCode)})}
 		case "main":
 			button.WebApp = &models.WebAppInfo{URL: miniAppPageURL("dashboard", nil)}
+		case "setup":
+			button.WebApp = &models.WebAppInfo{URL: miniAppPageURL("setup", nil)}
 		case "reviews":
 			button.WebApp = &models.WebAppInfo{URL: miniAppPageURL("reviews", nil)}
 		case "referrals":
