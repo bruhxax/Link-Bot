@@ -18,9 +18,19 @@ if [[ -n $source_changes ]]; then
 fi
 git fetch --tags --force origin
 before=$(git rev-parse HEAD)
-target=$(git rev-parse --verify '@{upstream}^{commit}')
+if git symbolic-ref -q HEAD >/dev/null; then
+  if ! target=$(git rev-parse --verify '@{upstream}^{commit}' 2>/dev/null); then
+    printf 'Обновление остановлено: у текущей ветки не настроен upstream.\n' >&2
+    exit 20
+  fi
+else
+  if ! target=$(git rev-parse --verify 'refs/remotes/origin/main^{commit}' 2>/dev/null); then
+    printf 'Обновление остановлено: не найдена удалённая ветка origin/main.\n' >&2
+    exit 20
+  fi
+fi
 if ! git merge-base --is-ancestor "$before" "$target"; then
-  printf 'Обновление остановлено: локальная ветка расходится с удалённой.\n' >&2
+  printf 'Обновление остановлено: локальный коммит расходится с удалённой версией.\n' >&2
   exit 20
 fi
 

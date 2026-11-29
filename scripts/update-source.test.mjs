@@ -102,7 +102,7 @@ test('local Compose and Caddy settings survive updates and repeated runs',t=>{
  assert.equal(f.read('.env'),'PRIVATE_TEST_VALUE=kept\n');assert.equal(f.read('custom-banner.png'),'user image');
  const backups=f.backups();assert.equal(backups.length,1);assert.equal(fs.readFileSync(path.join(backups[0],'docker-compose.yaml.local'),'utf8'),compose);assert.equal(fs.readFileSync(path.join(backups[0],'Caddyfile.local'),'utf8'),caddy);
  assert.match(f.read('docker-checks.log'),/config --quiet/);assert.match(f.read('docker-checks.log'),/caddy adapt/);
- assert.equal(f.git(f.repo,'stash','list'),'');assert.equal(f.run().status,0);assert.equal(f.git(f.repo,'rev-parse','HEAD'),target);
+ assert.equal(f.git(f.repo,'stash','list'),'');const repeated=f.run();assert.equal(repeated.status,0,repeated.stdout+'\n'+repeated.stderr);assert.equal(f.git(f.repo,'rev-parse','HEAD'),target);
 });
 
 test('local Caddy launcher settings merge with an upstream update',t=>{
@@ -116,6 +116,18 @@ test('local Caddy launcher settings merge with an upstream update',t=>{
  assert.match(f.read('caddy-start.sh'),/echo upstream/);
  assert.equal(f.backups().length,1);
  assert.equal(fs.readFileSync(path.join(f.backups()[0],'caddy-start.sh.local'),'utf8'),local);
+});
+
+test('detached release checkout updates and retains local Caddy launcher settings',t=>{
+ const f=fixture(t),local=baseCaddyStart.replace('echo base','echo local\necho base');
+ f.git(f.repo,'checkout','--detach',f.head);
+ f.local('caddy-start.sh',local);
+ const target=f.remote({'app.go':'new source\n'});
+ const result=f.run();
+ assert.equal(result.status,0,result.stdout+'\n'+result.stderr);
+ assert.equal(f.git(f.repo,'rev-parse','HEAD'),target);
+ assert.match(f.read('caddy-start.sh'),/echo local/);
+ assert.equal(f.run().status,0);
 });
 
 test('invalid merged Caddy launcher leaves the checkout untouched',t=>{
