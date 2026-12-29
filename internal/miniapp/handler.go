@@ -510,6 +510,7 @@ type linksPayload struct {
 }
 
 type metaPayload struct {
+	DaysInMonth            int    `json:"daysInMonth,omitempty"`
 	Now                    string `json:"now"`
 	BotURL                 string `json:"botUrl,omitempty"`
 	MiniAppURL             string `json:"miniAppUrl,omitempty"`
@@ -1989,6 +1990,7 @@ func (h *Handler) handleCreatePurchaseV2(w http.ResponseWriter, r *http.Request,
 		extraTrafficBytes     int64
 		extraTrafficUnlimited bool
 		deviceExpiresAt       *time.Time
+		deviceQuoteTime       time.Time
 		deviceLimit           *int
 		trafficLimit          *int64
 		purchaseMonths        int
@@ -2038,7 +2040,8 @@ func (h *Handler) handleCreatePurchaseV2(w http.ResponseWriter, r *http.Request,
 		}
 		purchaseKind = database.PurchaseKindExtraDevices
 		deviceExpiresAt = panelState.ExpireAt
-		if deviceExpiresAt == nil || !deviceExpiresAt.After(time.Now().UTC()) {
+		deviceQuoteTime = time.Now().UTC()
+		if deviceExpiresAt == nil || !deviceExpiresAt.After(deviceQuoteTime) {
 			h.writeError(w, http.StatusBadRequest, "active_subscription_required", "Срок подписки истёк")
 			return
 		}
@@ -2095,8 +2098,6 @@ func (h *Handler) handleCreatePurchaseV2(w http.ResponseWriter, r *http.Request,
 		}
 		deviceLimit = &combinedDeviceLimit
 		if hasPack {
-			now := time.Now().UTC()
-			start := now
 			panelState, stateErr := h.panelStateForCustomerSubscription(r.Context(), customer, activeSubscription)
 			if stateErr != nil {
 				h.writeError(w, http.StatusServiceUnavailable, "panel_unavailable", "Не удалось рассчитать срок устройств")
@@ -2106,14 +2107,13 @@ func (h *Handler) handleCreatePurchaseV2(w http.ResponseWriter, r *http.Request,
 				h.writeError(w, http.StatusBadRequest, "unlimited_devices", "У подписки уже нет ограничения по устройствам")
 				return
 			}
+			// Quote coverage and cost at the same instant, including half-unit rounding.
+			deviceQuoteTime = time.Now().UTC()
+			start := deviceQuoteTime
 			if panelState != nil && panelState.ExpireAt != nil && panelState.ExpireAt.After(start) {
 				start = *panelState.ExpireAt
 			}
-			days := plan.Days
-			if days <= 0 {
-				days = plan.Months * 30
-			}
-			end := start.Add(time.Duration(days) * 24 * time.Hour)
+			end := devicePackPlanEnd(start, plan, config.DaysInMonth())
 			deviceExpiresAt = &end
 		}
 	}
@@ -2143,12 +2143,12 @@ func (h *Handler) handleCreatePurchaseV2(w http.ResponseWriter, r *http.Request,
 			}
 		}
 		if hasPack {
-			extraDevices = pack.Devices
-			if invoiceType == database.InvoiceTypeTelegram {
-				price = payment.DevicePackAmount(pack.PriceStars, deviceExpiresAt.Sub(time.Now().UTC()))
-			} else {
-				price = payment.DevicePackAmount(pack.PriceRub, deviceExpiresAt.Sub(time.Now().UTC()))
+			price = checkoutDevicePrice(pack, invoiceType, deviceExpiresAt, deviceQuoteTime)
+			if price <= 0 {
+				h.writeError(w, http.StatusBadRequest, "invalid_device_price", "Не удалось рассчитать стоимость устройств")
+				return
 			}
+			extraDevices = pack.Devices
 		}
 		if hasTrafficPack {
 			extraTrafficUnlimited = trafficPack.TrafficGB == 0
@@ -4744,6 +4744,7 @@ func (h *Handler) buildBootstrapResponseMode(ctx context.Context, sess *session,
 			Channel: h.runtimeLink("channel", config.ChannelURL()),
 		},
 		Meta: metaPayload{
+			DaysInMonth:            config.DaysInMonth(),
 			Now:                    time.Now().UTC().Format(time.RFC3339),
 			BotURL:                 config.BotURL(),
 			MiniAppURL:             config.GetMiniAppURL(),
@@ -5491,6 +5492,25 @@ func (h *Handler) trafficPackForRequest(packID string) (runtimeconfig.TrafficPac
 		}
 	}
 	return runtimeconfig.TrafficPackSettings{}, false
+}
+
+func devicePackPlanEnd(start time.Time, plan checkoutPlan, daysInMonth int) time.Time {
+	days := plan.Days
+	if days <= 0 {
+		days = plan.Months * daysInMonth
+	}
+	return start.Add(time.Duration(days) * 24 * time.Hour)
+}
+
+func checkoutDevicePrice(pack runtimeconfig.DevicePackSettings, invoiceType database.InvoiceType, expiry *time.Time, now time.Time) int {
+	if expiry == nil || pack.Devices <= 0 {
+		return 0
+	}
+	monthly := pack.PriceRub
+	if invoiceType == database.InvoiceTypeTelegram {
+		monthly = pack.PriceStars
+	}
+	return payment.DevicePackAmount(monthly, expiry.Sub(now))
 }
 
 func checkoutAmountForPlan(plan checkoutPlan, invoiceType database.InvoiceType) (int, bool) {

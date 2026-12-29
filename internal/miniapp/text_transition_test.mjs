@@ -131,7 +131,12 @@ test("letters and digits roll in adjacent opposite directions without fades or d
   assert.ok(moving.length > 6, "language changes animate letters as well as the price");
   for (const animation of moving) {
     assert.equal(animation.options.delay, 0);
-    assert.ok(animation.frames.every(frame => Object.keys(frame).every(key => key === "transform")));
+    const rest = animation.frames.find(frame => frame.transform === "translateY(0)");
+    const movingFrame = animation.frames.find(frame => frame !== rest);
+    assert.equal(rest.filter, "none");
+    assert.equal(rest.opacity, 1);
+    assert.match(movingFrame.filter, /^blur\(/);
+    assert.ok(movingFrame.opacity < rest.opacity);
   }
   assert.equal(moving[0].frames[1].transform, "translateY(-100%)");
   assert.equal(moving[1].frames[0].transform, "translateY(100%)");
@@ -172,7 +177,10 @@ test("ordinary text and non-price numerals fade without creating glyph layers", 
     assert.equal(page.animations.length, 0);
     assert.equal(page.node.children.length, 0, "simple appearance keeps native text and layout");
     assert.equal(page.appearances.length, 1);
-    assert.deepEqual(Array.from(page.appearances[0].frames, frame => Object.keys(frame)), [["opacity"], ["opacity"]]);
+    const [start, end] = page.appearances[0].frames;
+    assert.match(start.filter, /^blur\(/);
+    assert.equal(end.filter, "none");
+    assert.ok(start.opacity < end.opacity && end.opacity === 1);
     assert.equal(page.node.textContent, after);
     await page.finish();
   }

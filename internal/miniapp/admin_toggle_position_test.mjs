@@ -28,7 +28,7 @@ test('frames, glass, glow and feature switches update in place without replacing
  let renders=0,previews=0,saves=0;
  class Input {}
  const state={adminSettingsDraft:{},adminJSONDrafts:{}};
- const ctx=vm.createContext({state,HTMLInputElement:Input,render:()=>renders++,applyAppearance:()=>previews++,mountCustomBackgroundPreview(){},syncAdminSaveBarDOM:()=>saves++,app:{querySelector:()=>null},setDeepValue(object,path,value){const keys=path.split('.');for(const key of keys.slice(0,-1))object=object[key]||=( {} );object[keys.at(-1)]=value;}});
+ const ctx=vm.createContext({state,HTMLInputElement:Input,render:()=>renders++,applyAppearance:()=>previews++,mountCustomBackgroundPreview(){},updateAdminBackgroundPreviewColors(){},syncAdminSaveBarDOM:()=>saves++,app:{querySelector:()=>null},setDeepValue(object,path,value){const keys=path.split('.');for(const key of keys.slice(0,-1))object=object[key]||=( {} );object[keys.at(-1)]=value;}});
  vm.runInContext(`function updateSetting(target){${source.slice(start,end)}}`,ctx);
  for(const path of ['appearance.showFrames','appearance.glass','appearance.glow','features.reviews','content.startMenu.notificationsButton.enabled']) {
   const input=Object.assign(new Input(),{dataset:{settingPath:path,settingType:'boolean'},checked:true});

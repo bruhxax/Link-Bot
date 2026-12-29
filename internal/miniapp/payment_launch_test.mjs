@@ -13,7 +13,7 @@ const link = "https://checkout.example/pay/order#token=checkout-token";
 function harness({ platform = "tdesktop", ua = "Windows", navigatorPlatform = "Win32", touches = 0, method = "payhot", action = "open_in_app", devicePack = null, trafficPack = null } = {}) {
   const calls = [], renders = [], invoices = [], timers = [], browserOptions = [];
   const state = {
-    appliedPromo: { code: "WORK" }, promoCodeDraft: "WORK", busyMethod: "", giftBusy: "", giftUsernameDraft: "recipient",
+    recurringPhoneDraft: "", appliedPromo: { code: "WORK" }, promoCodeDraft: "WORK", busyMethod: "", giftBusy: "", giftUsernameDraft: "recipient",
     data: { user: { username: "sender" } }, payModalOpen: true,
     paymentLaunchModalOpen: true, paymentLaunchURL: "old", paymentLaunchPurchaseId: 1,
   };
@@ -27,7 +27,7 @@ function harness({ platform = "tdesktop", ua = "Windows", navigatorPlatform = "W
     getSelectedPlan: () => plan, getSelectedGiftPlan: () => plan,
     getSelectedDevicePack: () => devicePack, getSelectedTrafficPack: () => trafficPack,
     getSelectedPaymentMethod: () => ({ id: method }), getActivePromo: () => state.appliedPromo,
-    paymentReceiptEmail: () => "", requirePaymentContact: () => false,
+    recurringCheckoutEligible: () => false, paymentReceiptEmail: () => "", requirePaymentContact: () => false,
     requirePaymentChannel: () => false, selectedPaymentChannel: () => "",
     normalizeGiftUsername: value => String(value).toLowerCase(), paymentReturnTarget: "telegram",
     render: options => renders.push(options), haptic: () => {},

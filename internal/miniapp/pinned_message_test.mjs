@@ -20,7 +20,7 @@ test('pin editor escapes captured text and enables only valid actions',()=>{
  assert.match(html,/Получили при \/start: 8/);assert.doesNotMatch(html,/admin-pinned-retry/);assert.doesNotMatch(html,/role="progressbar"/);
  assert.match(html,/data-input="admin-pinned-enabled"[^>]*checked/);
  state.adminPinnedMessage.awaitingMessage=true;html=c.renderAdminPinnedMessage();assert.match(html,/admin-pinned-cancel/);assert.match(html,/admin-pinned-capture" disabled/);
- assert.match(html,/при следующем \/start/);assert.match(html,/Массовой отправки нет/);
+ assert.match(html,/при следующем \/start/);assert.doesNotMatch(html,/data-action="admin-pinned-(send|broadcast|retry)"/);
  state.adminPinnedMessage.enabled=false;html=c.renderAdminPinnedMessage();assert.match(html,/aria-valuenow="8"/);assert.match(html,/admin-pinned-retry/);
 });
 

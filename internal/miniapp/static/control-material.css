@@ -85,6 +85,47 @@
     backdrop-filter: var(--glass-menu-backdrop) !important; -webkit-backdrop-filter: var(--glass-menu-backdrop) !important;
   }
 
+  /* The wrapper paints the entire field, including its prefix and icons. */
+  :root:not([data-admin-console="on"]) #app :is(.gift-username, .setup-platform-select--native) {
+    background: var(--control-material) !important;
+    color: var(--button-text) !important;
+  }
+  :root:not([data-admin-console="on"])[data-glass="on"] #app :is(.gift-username, .setup-platform-select--native) {
+    background-image: var(--glass-texture) !important;
+    background-size: 128px 128px, 100% 100% !important;
+    -webkit-backdrop-filter: var(--glass-backdrop) !important;
+    backdrop-filter: var(--glass-backdrop) !important;
+  }
+  :root:not([data-admin-console="on"]) #app :is(
+    .gift-username input, .setup-platform-select select, .setup-platform-option,
+    .profile-language-switch button, .layout-editable__move, .layout-editable__edit, .layout-editable__resize
+  ) {
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+  }
+  :root:not([data-admin-console="on"]) #app .profile-language-switch button {
+    color: var(--muted) !important;
+    text-shadow: none !important;
+  }
+  :root:not([data-admin-console="on"]) #app .profile-language-switch button[aria-pressed="true"],
+  :root:not([data-admin-console="on"]) #app .setup-platform-option { color: var(--button-text) !important; }
+  :root:not([data-admin-console="on"]):not([data-glass="on"]) #app .setup-platform-menu {
+    background: var(--control-bg) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  @media (hover: hover) {
+    :root:not([data-admin-console="on"]) #app .setup-platform-option:hover {
+      background: color-mix(in srgb, var(--button-text) 8%, transparent) !important;
+    }
+  }
+  :root:not([data-admin-console="on"]) #app .setup-platform-option.is-selected {
+    background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
+  }
+
   /* Composite purchase rows own one pane; their inner buttons add no second tint. */
   :root:not([data-admin-console="on"]) #app .device-pack-trigger-row > button {
     background: transparent !important; background-image: none !important;

@@ -49,17 +49,27 @@ test('confirmation explicitly shows when opted-out recipients are included', () 
   assert.doesNotMatch(context.renderAdminEmailBroadcastConfirm(false), /Эта рассылка придёт и отписавшимся/);
 });
 
-test('start content editor contains only visibility and both button forms', () => {
+test('start editor migrates the notification button into the configurable button list', () => {
   const context = vm.createContext({scheduleAdminBroadcastSave(){},flushAdminBroadcastAutoSave:async()=>{},discardAdminBroadcastAutoSave:async()=>{},
     renderAdminSettingField:(label,path)=>`<input data-setting-path="${path}">`,
     renderAdminToggle:(label,path)=>`<input data-setting-path="${path}">`,
     renderAdminTelegramButton:(label,path)=>`<input data-setting-path="${path}.text"><input data-setting-path="${path}.iconCustomEmojiId"><input data-setting-path="${path}.style">`,
     renderAdminLogoField:()=>'', renderAdminBannerField:()=>'',
     renderAdminContentTestButton:kind=>`<button data-value="${kind}"></button>`,
+    state:{adminSettingsDraft:{content:{startMenu:{notificationsButton:{enabled:true,text:"Notify",style:"success",iconCustomEmojiId:"123"}}}}},
+    icon:()=>'', escapeHtml:String, escapeAttribute:String, START_MENU_PAGE_TARGETS:[],
+    renderAdminTelegramButtonStyle:path=>'<select data-setting-path="'+path+'"></select>',
     renderAdminPinnedMessage:()=>'',
   });
-  load(context,'renderAdminStartContent');
+  for (const name of ['ensureAdminStartButtonsDraft','renderAdminStartButton','renderAdminStartContent']) load(context,name);
   const html = context.renderAdminStartContent();
-  for(const path of ['content.startMenu.notificationsButton.enabled','content.startMenu.notificationsButton.iconCustomEmojiId','content.startMenu.notificationsButton.style','content.startMenu.notificationsOffButton.text','content.startMenu.notificationsOffButton.iconCustomEmojiId','content.startMenu.notificationsOffButton.style']) assert.ok(html.includes(`data-setting-path="${path}"`),path);
+  const buttons=context.state.adminSettingsDraft.content.startMenu.buttons;
+  const index=buttons.findIndex(button=>button.kind==='notifications');
+  assert.ok(index>=0);
+  assert.equal(buttons[index].text,'Notify');
+  assert.equal(buttons[index].iconCustomEmojiId,'123');
+  assert.equal(buttons[index].style,'success');
+  assert.match(html,/value="notifications" selected/);
+  for(const key of ['text','iconCustomEmojiId','style']) assert.ok(html.includes('data-setting-path="content.startMenu.buttons.'+index+'.'+key+'"'),key);
   assert.doesNotMatch(html, /content.notifications|notifications-enabled|notifications-disabled|Настройки рассылок пользователя/);
 });

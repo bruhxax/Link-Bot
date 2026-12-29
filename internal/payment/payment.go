@@ -1005,6 +1005,9 @@ func (s PaymentService) CreatePurchase(ctx context.Context, amount float64, mont
 }
 
 func (s PaymentService) CreatePurchaseWithOptions(ctx context.Context, amount float64, months int, customer *database.Customer, invoiceType database.InvoiceType, options CreatePurchaseOptions) (url string, purchaseId int64, err error) {
+	if options.ExtraDevices > 0 && (invoiceType == database.InvoiceTypeFree || amount <= 0 || options.DeviceExpiresAt == nil || !options.DeviceExpiresAt.After(time.Now())) {
+		return "", 0, fmt.Errorf("для дополнительных устройств нужны положительная сумма и действующий срок")
+	}
 	if options.PaymentMethodID != "" {
 		settings := runtimeconfig.DefaultSettings()
 		if s.runtimeSettings != nil {
@@ -2242,6 +2245,7 @@ func (s PaymentService) createTributeInvoice(ctx context.Context, amount float64
 		SubscriptionID:        options.SubscriptionID,
 		PurchaseKind:          options.PurchaseKind,
 		ExtraDevices:          options.ExtraDevices,
+		DeviceExpiresAt:       options.DeviceExpiresAt,
 		ExtraTrafficBytes:     options.ExtraTrafficBytes,
 		ExtraTrafficUnlimited: options.ExtraTrafficUnlimited,
 	})

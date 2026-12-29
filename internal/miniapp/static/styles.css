@@ -533,10 +533,8 @@ select:focus-visible {
   z-index: -1;
   inset: 3px auto 3px 3px;
   width: 42px;
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, white 30%);
   border-radius: 7px;
-  background: color-mix(in srgb, var(--accent) 48%, var(--control-bg));
-  box-shadow: 0 0 13px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.2);
+  background: color-mix(in srgb, var(--accent) 22%, var(--control-bg));
   opacity: 1;
   transform-origin: left center;
   pointer-events: none;
@@ -553,9 +551,9 @@ select:focus-visible {
   font-weight: 800;
   letter-spacing: .03em;
   cursor: pointer;
-  transition: color .2s ease, text-shadow .2s ease;
+  transition: color .2s ease;
 }
-.profile-language-switch button[aria-pressed="true"] { color: var(--text); text-shadow: 0 0 8px rgba(255,255,255,.26); }
+.profile-language-row[data-language=""] .profile-language-switch__light { display: none; }
 .profile-language-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .profile-language-switch__light, .profile-language-switch button { transition-duration: 0s; }
@@ -1436,11 +1434,15 @@ select:focus-visible {
 	white-space: nowrap;
 }
 
+.setup-platform-select--native .setup-platform-select__chevron { grid-column: 3; }
 .setup-platform-select select {
+	position: absolute;
+	inset: 0;
 	min-width: 0;
 	width: 100%;
 	height: 100%;
-	padding: 0;
+	padding-inline: 34px 30px;
+	text-overflow: ellipsis;
 	border: 0;
 	outline: 0;
 	appearance: none;
@@ -1511,7 +1513,7 @@ select:focus-visible {
 .setup-platform-option__icon svg { width: 15px; height: 15px; }
 .setup-platform-option__check svg { width: 13px; height: 13px; }
 .setup-platform-option.is-selected { background: var(--accent-soft); color: var(--text); }
-.setup-platform-option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.setup-platform-option:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
 
 .setup-apps {
 	display: grid;
@@ -2688,9 +2690,9 @@ img { display: block; max-width: 100%; }
 
 .page { display: none; }
 .page.active { display: block; }
-.page.active.page--animate { animation: pageIn .28s ease; }
+.page.active.page--animate { animation: pageIn .32s cubic-bezier(.22,1,.36,1); }
 .page.admin-page.active.page--animate { animation: none; }
-.page.admin-page.active.page--animate > :not(.admin-save-bar) { animation: pageIn .28s ease both; }
+.page.admin-page.active.page--animate > :not(.admin-save-bar) { animation: pageIn .32s cubic-bezier(.22,1,.36,1); }
 
 /* The Mini App editor stores dashboard positions in a 360px coordinate plane.
    Wide browser cabinets use a separate fluid layout below. */
@@ -2699,11 +2701,10 @@ img { display: block; max-width: 100%; }
   margin-inline: auto;
 }
 
-/* Custom dashboard coordinates must remain visually fixed while the page
-   enters. A short opacity-only reveal avoids the pageIn translate flash. */
-#page-dashboard.page--animate {
-  animation: dashboardPageIn .14s ease both;
-}
+/* Keep the saved dashboard geometry fixed and reveal it only once. */
+#page-dashboard.page--animate { animation: dashboardPageIn .28s ease-out; }
+#page-dashboard.page--animate.dashboard-reveal { animation: none; }
+.tab-content-enter { animation: pageIn .26s cubic-bezier(.22,1,.36,1); }
 
 #page-dashboard.layout-runtime-pending [data-runtime-layout-key] {
   visibility: hidden !important;
@@ -3018,11 +3019,12 @@ img { display: block; max-width: 100%; }
   min-width: 0;
   min-height: 38px;
   max-width: 100%;
-  padding: 7px 10px 7px 12px;
+  position: relative;
+  padding: 7px 28px;
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
+  justify-content: center;
+  text-align: center;
   border: 1px solid var(--line);
   border-radius: 15px;
   background: var(--control-bg);
@@ -3051,16 +3053,15 @@ body:not(.is-layout-editing) .runtime-layout-item[data-runtime-id="subscription_
 	width: 100%;
 	height: 100%;
 	min-height: 0;
-	padding: 5px clamp(5px, 5cqw, 10px);
-	justify-content: center;
-	gap: clamp(2px, 3cqw, 5px);
+	padding: 5px 24px;
+	padding-inline: clamp(19px, 18cqw, 28px);
 	border-radius: var(--runtime-corner-radius, 15px);
 	font-size: 12px;
 	font-size: clamp(9px, 31cqh, 14px);
 	overflow: hidden;
 }
 .runtime-layout-item[data-runtime-id="subscription_switcher"] .subscription-switcher__trigger > span:first-child {
-	max-width: calc(100% - 14px);
+	max-width: 100%;
 	transform: translate3d(var(--runtime-text-x), var(--runtime-text-y), 0) scale(var(--runtime-text-scale));
 	transform-origin: center;
 }
@@ -3080,6 +3081,10 @@ body:not(.is-layout-editing) .runtime-layout-item[data-runtime-id="subscription_
 }
 
 .subscription-switcher__chevron {
+  position: absolute;
+  right: 9px;
+  right: clamp(4px, 6cqw, 10px);
+  pointer-events: none;
   width: 15px;
   height: 15px;
   display: grid;
@@ -7681,8 +7686,11 @@ body.is-install-guide #app {
   font-size: 12px !important;
 }
 
-@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes dashboardPageIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pageIn {
+  from { opacity: .25; transform: translateY(5px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes dashboardPageIn { from { opacity: .25; filter: blur(3px); } to { opacity: 1; filter: none; } }
 @keyframes bottomNavIn { from { opacity: 0; transform: translate(-50%, 10px) scale(.98); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sidebarIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }
@@ -7697,6 +7705,8 @@ body.is-install-guide #app {
   100% { transform: translateY(8px); }
 }
 @media (prefers-reduced-motion: reduce) {
+  #page-dashboard.page--animate,
+  .tab-content-enter,
   .page.active.page--animate,
   .page.admin-page.active.page--animate > :not(.admin-save-bar),
   .bottom-nav,
@@ -8360,6 +8370,8 @@ body.is-layout-editing .runtime-detail-item--pill > .sub-pill,
   align-items: center;
   overflow: hidden;
 }
+.runtime-detail-item--logo.layout-editable { overflow: visible; }
+.runtime-detail-item--logo.layout-editable > .hero-brand { overflow: hidden; }
 .runtime-detail-item--status[data-runtime-align="right"],
 .runtime-detail-item--pill[data-runtime-align="right"] { justify-content: flex-end; }
 
@@ -8367,7 +8379,7 @@ body.is-layout-editing .runtime-detail-item--pill > .sub-pill,
 .runtime-detail-item--username > .hero-handle,
 .runtime-detail-item--status > *,
 .runtime-detail-item--pill > *,
-.runtime-detail-item--action > *,
+.runtime-detail-item--action > .btn,
 .runtime-detail-item--checkout > *,
 .runtime-detail-item--support > *,
 .runtime-detail-item--support-action > *,
@@ -8438,7 +8450,7 @@ body:not(.is-layout-editing) .sub-bar__row--pills .runtime-detail-item--pill > .
   position: relative;
   outline: 1px dashed transparent;
   outline-offset: 2px;
-  border-radius: 5px;
+  border-radius: var(--runtime-corner-radius, 5px);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -8499,10 +8511,7 @@ body:not(.is-layout-editing) .sub-bar__row--pills .runtime-detail-item--pill > .
   pointer-events: none;
 }
 
-.runtime-detail-item.runtime-layout-mounted > :not(.layout-editable__move):not(.layout-editable__edit):not(.layout-editable__resize),
-.runtime-detail-item.runtime-layout-mounted > .layout-editable__move,
-.runtime-detail-item.runtime-layout-mounted > .layout-editable__edit,
-.runtime-detail-item.runtime-layout-mounted > .layout-editable__resize {
+.runtime-detail-item.runtime-layout-mounted > :not(.layout-editable__move):not(.layout-editable__edit):not(.layout-editable__resize) {
   pointer-events: auto;
 }
 
@@ -8606,8 +8615,8 @@ body:not(.is-layout-editing) .runtime-detail-item--pill.runtime-layout-mounted >
 .layout-editable__move,
 .layout-editable__edit,
 .layout-editable__resize {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   position: absolute;
@@ -8621,8 +8630,16 @@ body:not(.is-layout-editing) .runtime-detail-item--pill.runtime-layout-mounted >
   appearance: none;
   opacity: 0;
   pointer-events: none;
-  filter: drop-shadow(0 1px 1px var(--background));
   transition: opacity .14s ease, color .14s ease;
+}
+.layout-editable > :is(.layout-editable__move, .layout-editable__edit, .layout-editable__resize)::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  background: var(--control-bg);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0,0,0,.24);
 }
 
 .layout-editable__move {
@@ -8645,6 +8662,7 @@ body:not(.is-layout-editing) .runtime-detail-item--pill.runtime-layout-mounted >
 .layout-editable.is-selected > .layout-editable__edit,
 .layout-editable.is-selected > .layout-editable__resize,
 .layout-editable:hover > .layout-editable__move,
+.layout-editable > :is(.layout-editable__move, .layout-editable__edit, .layout-editable__resize):focus-visible,
 .layout-editable:focus-visible > .layout-editable__move {
   opacity: 1;
 }
@@ -8653,6 +8671,7 @@ body:not(.is-layout-editing) .runtime-detail-item--pill.runtime-layout-mounted >
 .layout-editable.is-selected > .layout-editable__edit,
 .layout-editable.is-selected > .layout-editable__resize,
 .layout-editable:hover > .layout-editable__move,
+.layout-editable > :is(.layout-editable__move, .layout-editable__edit, .layout-editable__resize):focus-visible,
 .layout-editable:focus-visible > .layout-editable__move { pointer-events: auto; }
 .layout-editable__move svg,
 .layout-editable__edit svg,
@@ -13572,30 +13591,7 @@ body.is-layout-editing .layout-editor-grid { background: none; }
   --glass-menu-backdrop: blur(5px);
 }
 
-/* Opacity animations on an ancestor create a backdrop root. Retaining their
-   last frame traps the glass blur inside a transparent page/group forever.
-   Slide glass pages without animating opacity, then release the transform. */
-:root[data-glass="on"] .page.active.page--animate,
-:root[data-glass="on"] .page.admin-page.active.page--animate > :not(.admin-save-bar) {
-  animation: glassPageIn .28s ease;
-}
 
-:root[data-glass="on"] .page.admin-page.active.page--animate,
-:root[data-glass="on"] #page-dashboard.page--animate {
-  animation: none;
-}
-
-@keyframes glassPageIn {
-  from { transform: translateY(10px); }
-  to { transform: translateY(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[data-glass="on"] .page.active.page--animate,
-  :root[data-glass="on"] .page.admin-page.active.page--animate > :not(.admin-save-bar) {
-    animation: none;
-  }
-}
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-glass="on"] {
@@ -14047,7 +14043,7 @@ body.is-layout-editing .layout-editor-grid { background: none; }
 }
 #page-dashboard.dashboard-reveal .runtime-detail-item,
 #page-dashboard.dashboard-reveal .runtime-layout-item[data-runtime-layout-key] {
-  animation: dashboard-content-reveal .28s cubic-bezier(.2,.75,.25,1) both;
+  animation: dashboard-content-reveal .28s cubic-bezier(.2,.75,.25,1) backwards;
 }
 #page-dashboard.dashboard-reveal [data-runtime-layout-key="dashboard:plan_name"],
 #page-dashboard.dashboard-reveal [data-runtime-layout-key="dashboard:expires"],

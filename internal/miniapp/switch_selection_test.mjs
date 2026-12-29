@@ -16,17 +16,20 @@ function harness({ value = "open", left = 4, width = 170, running = null, reduce
     animate: (frames, options) => calls.push({ frames, options }),
   };
   const selected = { dataset: { value }, offsetLeft: left, offsetTop: 4, offsetWidth: width, offsetHeight: 34 };
+  const enters = [];
   const control = {
+    closest: () => null,
+    nextElementSibling: { classList: { add: name => enters.push(name) } },
     dataset: { animatedSwitch: "support" },
     querySelector: selector => selector === "[data-switch-indicator]" ? indicator : selected,
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
   };
   const context = vm.createContext({
     app: { querySelectorAll: () => [control] },
-    reducedMotionMedia: { matches: reduced }, document: { hidden: false },
+    pageAnimationEnabled: false, reducedMotionMedia: { matches: reduced }, document: { hidden: false },
   });
   vm.runInContext(functions, context);
-  return { context, calls, rect, indicator, selected };
+  return { context, calls, rect, indicator, selected, enters };
 }
 
 test("selection travels from its old visual position, including resized segments", () => {
@@ -69,5 +72,20 @@ test("initial mounting, unchanged selection and reduced motion do not animate", 
     assert.equal(calls.length, 0);
     assert.equal(indicator.style.left, "4px");
     assert.equal(indicator.style.width, "170px");
+  }
+});
+
+test("only a real tab change reveals the content, never a refresh or a page entry", () => {
+  for (const reduced of [true, false]) {
+    const { context, selected, enters } = harness({ reduced });
+    context.mountSwitchSelections(context.captureSwitchSelections());
+    assert.equal(enters.length, 0);
+    selected.dataset.value = "history";
+    context.mountSwitchSelections(context.captureSwitchSelections());
+    assert.deepEqual(enters, reduced ? [] : ["tab-content-enter"]);
+    context.pageAnimationEnabled = true;
+    selected.dataset.value = "open";
+    context.mountSwitchSelections(context.captureSwitchSelections());
+    assert.equal(enters.length, reduced ? 0 : 1);
   }
 });

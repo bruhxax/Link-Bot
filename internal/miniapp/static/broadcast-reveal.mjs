@@ -23,7 +23,7 @@ export function captureBroadcastReveals(root) {
 }
 function enter(node) {
   entrances.get(node)?.cancel();
-  const animation=node.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],timing);
+  const animation=node.animate([{opacity:.2,filter:'blur(3px)',transform:'translateY(5px)'},{opacity:1,filter:'none',transform:'none'}],timing);
   entrances.set(node,animation);
 }
 export function playBroadcastReveals(root, previous = records.get(root)) {

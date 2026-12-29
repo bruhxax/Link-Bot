@@ -139,8 +139,8 @@ func TestDashboardLayoutEntryDoesNotAnimateSavedCoordinates(t *testing.T) {
 
 	styles := string(stylesRaw)
 	if !strings.Contains(styles, `#page-dashboard.page--animate`) ||
-		!strings.Contains(styles, `@keyframes dashboardPageIn { from { opacity: 0; } to { opacity: 1; } }`) {
-		t.Fatal("dashboard page entry must use an opacity-only animation")
+		!strings.Contains(styles, `@keyframes dashboardPageIn { from { opacity: .25; filter: blur(3px); } to { opacity: 1; filter: none; } }`) {
+		t.Fatal("dashboard page entry must reveal without moving the saved layout")
 	}
 }
 

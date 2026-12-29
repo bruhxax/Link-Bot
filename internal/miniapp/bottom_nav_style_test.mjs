@@ -19,7 +19,7 @@ function harness({style = "notch", active = 3, previous = 0, reduced = false, co
       style: {setProperty(name, value) { this.values.set(name, value); }, values: new Map()},
     }));
     return {
-      items, dataset: {navStyle: style, activeIndex: active, prevIndex: previous},
+      classList: { contains: () => false }, items, dataset: {navStyle: style, activeIndex: active, prevIndex: previous},
       clientWidth: 290, clientHeight: 50, isConnected: true,
       style: {setProperty: (name, value) => properties.set(name, value)},
       querySelector: name => name === ".bottom-nav__indicator" ? {querySelector: () => path("contour")} : path(name),

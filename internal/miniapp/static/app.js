@@ -2349,6 +2349,7 @@ const state = {
 	subscriptionSwitchAnimation: "",
 	devicePackModalOpen: false,
 	selectedDevicePackId: "",
+	devicePackDraftId: "",
 	trafficPackModalOpen: false,
 	selectedTrafficPackId: "",
 	adminDevicePackEditorOpen: false,
@@ -4573,9 +4574,9 @@ function playVerticalTextTransition(before, node, textNode, value, changes, dela
 		for (const [character, entering, characterStyle] of [[oldGlyph, false, before.style], [glyph, true, style]]) {
 			const layer = transitionGlyphLayer(character, characterStyle, slot, entering, direction);
 			if (!layer) continue;
-			animations.push(layer.animate(entering
-				? [{ transform: `translateY(${-direction * 100}%)` }, { transform: "translateY(0)" }]
-				: [{ transform: "translateY(0)" }, { transform: `translateY(${direction * 100}%)` }], timing));
+			const rest = { transform: "translateY(0)", filter: "none", opacity: 1 };
+			const moving = { transform: `translateY(${(entering ? -direction : direction) * 100}%)`, filter: "blur(2.5px)", opacity: .18 };
+			animations.push(layer.animate(entering ? [moving, rest] : [rest, moving], timing));
 		}
 	}
 	const transition = {
@@ -4596,7 +4597,7 @@ function playVerticalTextTransition(before, node, textNode, value, changes, dela
 }
 
 function playTextAppearance(node, delay = 0) {
-	const animation = node.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 180, delay, easing: "ease-out" });
+	const animation = node.animate([{ opacity: .25, filter: "blur(2px)" }, { opacity: 1, filter: "none" }], { duration: 180, delay, easing: "ease-out" });
 	const transition = {
 		cleanup() {
 			if (activeTextTransitions.get(node) !== transition) return;
@@ -4715,7 +4716,12 @@ function mountSwitchSelections(previous = new Map()) {
 		indicator.dataset.selected = selected.dataset.value;
 		const before = previous.get(control.dataset.animatedSwitch);
 		if (!before || reducedMotionMedia?.matches || typeof indicator.animate !== "function") continue;
-		const duration = before.value !== selected.dataset.value ? 240 : before.remaining;
+		const changed = before.value !== selected.dataset.value;
+		if (changed && !pageAnimationEnabled && !document.hidden) {
+			const bar = control.closest(".server-toolbar") || control;
+			if (["servers", "support"].includes(control.dataset.animatedSwitch)) bar.nextElementSibling?.classList.add("tab-content-enter");
+		}
+		const duration = changed ? 240 : before.remaining;
 		if (!duration) continue;
 		const rect = indicator.getBoundingClientRect();
 		const parent = control.getBoundingClientRect();
@@ -4737,6 +4743,8 @@ function render({ preserveScroll = true, scrollTop = null, preserveInteraction =
  if(!sameBroadcast||state.adminBroadcastConfirmOpen||state.adminEmailConfirmOpen)closeLocalizationMenu();
   normalizeAppearanceSection();
 	const switchSelections = captureSwitchSelections();
+	const previousGuide = app.querySelector(".page.active .setup-timeline")?.dataset.guide;
+	const previousContent = app.querySelector("#admin-content-panel")?.dataset.contentSection;
 	const bottomNavSelection = captureBottomNavSelection();
 	const transitionGeneration = ++textTransitionRenderGeneration;
 	cancelAllTextTransitions();
@@ -4873,6 +4881,14 @@ function render({ preserveScroll = true, scrollTop = null, preserveInteraction =
   mountAdminContentTabs();
 	mountRuntimeLayout();
 	mountSwitchSelections(switchSelections);
+	if (previousGuide && !pageAnimationEnabled && !document.hidden && !reducedMotionMedia?.matches) {
+		const guide = app.querySelector(".page.active .setup-timeline");
+		if (guide && guide.dataset.guide !== previousGuide) guide.classList.add("tab-content-enter");
+	}
+	if (previousContent && !pageAnimationEnabled && !document.hidden && !reducedMotionMedia?.matches) {
+		const panel = app.querySelector("#admin-content-panel");
+		if (panel && panel.dataset.contentSection !== previousContent) panel.classList.add("tab-content-enter");
+	}
 	if (textTransitions.length) requestAnimationFrame(() => {
 		if (transitionGeneration === textTransitionRenderGeneration && !document.hidden) playRenderTextTransitions(textTransitions, textTransitionMode);
 	});
@@ -10067,7 +10083,7 @@ function renderBuyPage() {
   const checkout = `<div class="card--checkout checkout-sections">
 		<section class="card checkout-section checkout-selection">
 		<div class="summary-row checkout-summary"><div><div class="summary-row__title">${copy.selectedPlan}</div><div class="summary-row__value" data-text-transition="checkout-plan">${plan ? escapeHtml(getPlanDisplayTitle(plan, state.locale)) : "—"}</div></div>${plan?.recommended ? `<span class="badge badge--inline">${copy.best}</span>` : plan?.savingsPercent ? `<span class="badge badge--inline">${copy.savings(plan.savingsPercent)}</span>` : ""}</div>
-		${devicePack ? `<div class="summary-row checkout-summary"><div><div class="summary-row__title">${localizedText("Устройства", "Devices", "دستگاه‌ها")}</div><div class="summary-row__value">${escapeHtml(devicePackTitle(devicePack.devices))}</div></div></div>` : ""}
+		${devicePack ? `<div class="summary-row checkout-summary"><div><div class="summary-row__title">${localizedText("Устройства", "Devices", "دستگاه‌ها")}</div><div class="summary-row__value">${escapeHtml(devicePackTitle(devicePack.devices))} · ${escapeHtml(formatDevicePackPrice(devicePack, method?.id, plan))}</div></div></div>` : ""}
 		${trafficPack ? `<div class="summary-row checkout-summary"><div><div class="summary-row__title">${localizedText("Трафик", "Traffic", "ترافیک")}</div><div class="summary-row__value">${escapeHtml(trafficPackTitle(trafficPack.trafficGb))}</div></div></div>` : ""}
 		</section>
 		${freeCheckout && !state.adminPlanEditing ? `<div class="card checkout-section checkout-free-note"><span>${icon("check")}</span><div><strong>${escapeHtml(freeLabel)}</strong><small>${localizedText("Способ оплаты не нужен — тариф активируется сразу.", "No payment method or redirect is required.", "نیازی به روش پرداخت نیست؛ تعرفه فوراً فعال می‌شود.")}</small></div></div>` : `<button class="gift-payment-row checkout-method ${method ? "" : "checkout-method--empty"}" type="button" data-action="open-pay-modal" aria-label="${escapeAttribute(`${copy.paymentMethod}: ${methodTitle}${methodHint ? `. ${methodHint}` : ""}`)}" ${method || state.adminPlanEditing ? "" : "disabled aria-disabled=\"true\""}>
@@ -10130,22 +10146,23 @@ function getDevicePacks(settings = getRuntimeSettings()) {
 	return (settings?.devicePacks || []).filter((pack) => pack && pack.enabled !== false && Number(pack.devices || 0) > 0 && Number(pack.priceRub || 0) > 0);
 }
 
-function getSelectedDevicePack() {
-	return getDevicePacks().find((pack) => String(pack.id) === String(state.selectedDevicePackId || "")) || null;
+function getSelectedDevicePack(draft = false) {
+	const id = draft ? state.devicePackDraftId : state.selectedDevicePackId;
+	return getDevicePacks().find((pack) => String(pack.id) === String(id || "")) || null;
 }
 
-function devicePackExpiry(plan = null) {
-    const now = Date.now();
+function devicePackExpiry(plan = null, now = Date.now()) {
     const expiry = Date.parse(state.data?.subscription?.expiresAt || "");
     const currentEnd = Number.isFinite(expiry) ? Math.max(now, expiry) : now;
-    const days = plan ? Math.max(0, Number(plan.days || Number(plan.months || 0) * 30)) : 0;
+    const days = plan ? Math.max(0, Number(plan.days || Number(plan.months || 0) * Number(state.data?.meta?.daysInMonth || 30))) : 0;
     return currentEnd + days * 86400000;
 }
 
 function devicePackPrice(pack, methodID, plan = null) {
     if (!pack) return 0;
     const monthly = methodID === "stars" ? Number(pack.priceStars || Math.round(Number(pack.priceRub || 0) / 1.47)) : Number(pack.priceRub || 0);
-    const remaining = Math.max(0, devicePackExpiry(plan) - Date.now());
+    const now = Date.now();
+    const remaining = Math.max(0, devicePackExpiry(plan, now) - now);
     return remaining > 0 && monthly > 0 ? Math.max(1, Math.round(monthly * remaining / (30 * 86400000))) : 0;
 }
 
@@ -10191,13 +10208,18 @@ function renderDevicePackAdminTrigger(editor = false) {
 	</button>`;
 }
 
-function renderDevicePackCard(pack, selected = false) {
-	const price = formatCurrency(devicePackPrice(pack, "rub"), state.locale);
+function formatDevicePackPrice(pack, methodID, plan) {
+	const price = devicePackPrice(pack, methodID, plan);
+	return methodID === "stars" ? `${formatNumber(price, state.locale)} Stars` : formatCurrency(price, state.locale);
+}
+
+function renderDevicePackCard(pack, selected, plan, methodID) {
+	const price = formatDevicePackPrice(pack, methodID, plan);
 	return `<button class="pricing-card device-pack-card ${selected ? "selected" : ""} ${pack.wide ? "is-wide" : ""}" type="button" data-action="select-device-pack" data-value="${escapeAttribute(pack.id)}" data-selection-feedback aria-pressed="${selected}">
 		<div class="pricing-card__content">
 			<div class="pricing-card__copy">
 				<div class="pricing-card__name-row"><div class="pricing-card__name">${escapeHtml(devicePackTitle(pack.devices))}</div></div>
-				<div class="pricing-card__spec">${localizedText("До", "Until", "تا")} ${escapeHtml(formatShortDateLabel(new Date(devicePackExpiry()).toISOString(), state.locale))}</div>
+				<div class="pricing-card__spec">${localizedText("До", "Until", "تا")} ${escapeHtml(formatShortDateLabel(new Date(devicePackExpiry(plan)).toISOString(), state.locale))}</div>
 			</div>
 			<div class="pricing-card__price-stack"><div class="pricing-card__price-row"><div class="pricing-card__price-line"><strong data-price-transition="device-pack:${escapeAttribute(pack.id)}">${escapeHtml(price)}</strong></div></div></div>
 		</div>
@@ -10222,19 +10244,30 @@ function renderAdminDevicePackCard(pack, index) {
 
 function renderDevicePackModal() {
 	const packs = getDevicePacks();
-	const selected = getSelectedDevicePack();
-	const packList = packs.length
-		? `<div class="device-pack-grid">${packs.map((pack) => renderDevicePackCard(pack, String(pack.id) === String(selected?.id))).join("")}</div>`
+	const selected = getSelectedDevicePack(true);
+	const plan = getSelectedPlan();
+	const subscription = state.data?.subscription;
+	const active = isSubscriptionActive();
+	const canBuy = active && subscription?.deviceLimitCount > 0 && devicePackExpiry() > Date.now();
+	const canCombine = plan?.deviceLimitCount > 0 && !(active && subscription?.deviceLimitCount === 0);
+	const methodID = getSelectedPaymentMethod(!canCombine)?.id;
+	const packList = !canCombine && !canBuy
+		? `<div class="device-pack-empty" role="status">${localizedText("Выберите тариф с лимитом устройств", "Choose a plan with a device limit", "یک تعرفه با محدودیت دستگاه انتخاب کنید")}</div>`
+		: packs.length
+		? `<div class="device-pack-grid">${packs.map((pack) => renderDevicePackCard(pack, String(pack.id) === String(selected?.id), canCombine ? plan : null, methodID)).join("")}</div>`
 		: `<div class="device-pack-empty" role="status"><strong>${localizedText("Пакеты устройств пока не настроены", "Device packs are not configured yet", "بسته‌های دستگاه هنوز تنظیم نشده‌اند")}</strong><span>${localizedText("Администратор может добавить их в разделе «Тарифы».", "An administrator can add them under Plans.", "مدیر می‌تواند آن‌ها را در بخش تعرفه‌ها اضافه کند.")}</span></div>`;
 	const close = localizedText("Закрыть выбор устройств", "Close device selection", "بستن انتخاب دستگاه");
-	return `<div class="modal open ${modalStateClass("device-packs")}" role="dialog" aria-modal="true" aria-labelledby="device-pack-modal-title"><button class="modal__backdrop" type="button" data-action="close-device-packs" aria-label="${escapeAttribute(close)}"></button><div class="modal__sheet modal__sheet--device-packs modal__sheet--device-packs-purchase"><div class="modal__header"><div><div class="section-label">${localizedText("УСТРОЙСТВА", "DEVICES", "دستگاه‌ها")}</div><div class="modal__title" id="device-pack-modal-title">${localizedText("Докупить устройства", "Buy more devices", "خرید دستگاه بیشتر")}</div></div><button class="header__btn" type="button" data-action="close-device-packs" aria-label="${escapeAttribute(close)}">${icon("close")}</button></div><div class="device-pack-modal__scroll">${packList}</div><div class="device-pack-modal__footer"><div class="device-pack-modal__actions"><button class="btn btn--green-filled" type="button" data-action="buy-device-pack">${icon("cart")}${localizedText("Докупить", "Buy", "خرید")}</button><button class="btn" type="button" data-action="continue-device-pack" ${selected ? "" : "disabled"}>${localizedText("Продолжить", "Continue", "ادامه")}</button></div></div></div></div>`;
+	return `<div class="modal open ${modalStateClass("device-packs")}" role="dialog" aria-modal="true" aria-labelledby="device-pack-modal-title"><button class="modal__backdrop" type="button" data-action="close-device-packs" aria-label="${escapeAttribute(close)}"></button><div class="modal__sheet modal__sheet--device-packs modal__sheet--device-packs-purchase"><div class="modal__header"><div><div class="section-label">${localizedText("УСТРОЙСТВА", "DEVICES", "دستگاه‌ها")}</div><div class="modal__title" id="device-pack-modal-title">${localizedText("Докупить устройства", "Buy more devices", "خرید دستگاه بیشتر")}</div></div><button class="header__btn" type="button" data-action="close-device-packs" aria-label="${escapeAttribute(close)}">${icon("close")}</button></div><div class="device-pack-modal__scroll">${packList}</div>${packs.length && (canCombine || canBuy) ? `<div class="device-pack-modal__footer"><div class="device-pack-modal__actions">
+		${canCombine ? `<button class="btn btn--green-filled" type="button" data-action="continue-device-pack" ${selected ? "" : "disabled"}>${localizedText("Добавить к тарифу", "Add to plan", "افزودن به تعرفه")}</button>` : ""}
+		${canBuy ? `<button class="btn" type="button" data-action="buy-device-pack" ${selected ? "" : "disabled"}>${icon("cart")}${localizedText("Купить отдельно", "Buy separately", "خرید جداگانه")}${selected ? ` · ${escapeHtml(formatDevicePackPrice(selected, methodID, null))}` : ""}</button>` : ""}
+	</div></div>` : ""}</div></div>`;
 }
 
 function openDevicePackPaymentMethods() {
-	if (!getSelectedDevicePack()) return showToast(localizedText("Выберите пакет устройств", "Choose a device pack", "بسته دستگاه را انتخاب کنید"), "danger");
+	if (!getSelectedDevicePack(true)) return showToast(localizedText("Выберите пакет устройств", "Choose a device pack", "بسته دستگاه را انتخاب کنید"), "danger");
 	if (!isSubscriptionActive()) return showToast(localizedText("Докупка доступна только при активной подписке", "An active subscription is required", "اشتراک فعال لازم است"), "danger");
 	if (Number(state.data?.subscription?.deviceLimitCount || 0) <= 0) return showToast(localizedText("У подписки уже нет ограничения по устройствам", "This subscription already has unlimited devices", "این اشتراک محدودیت دستگاه ندارد"), "danger");
-	if (!getAvailableMethods(null).length) return showToast(t().paymentUnavailable, "danger");
+	if (!getAvailableMethods(null, true).length) return showToast(t().paymentUnavailable, "danger");
 	window.clearTimeout(closingModalTimer);
 	closingModalName = "";
 	state.devicePackModalOpen = false;
@@ -10471,7 +10504,7 @@ function renderSetupPage() {
             ${renderSetupPlatformSelect(platform)}
           </div>
           ${renderSetupAppTabs(platform, selectedApp)}
-          <ol class="setup-timeline">
+          <ol class="setup-timeline" data-guide="${escapeAttribute(platform.id)}:${escapeAttribute(selectedApp.id)}">
             <li class="setup-step">
               <span class="setup-step__marker" aria-hidden="true">${icon("download")}</span>
               <div class="setup-step__body"><h2>${escapeHtml(guide.installTitle)}</h2><p>${escapeHtml(setupInstallHint(platform.id))}</p>${renderSetupInstallLinks(selectedApp)}</div>
@@ -11009,10 +11042,10 @@ function renderGiftPage() {
 			<h1 class="sr-only" id="gift-page-heading">${escapeHtml(copy.pageGift || "Подарить")}</h1>
 
 			${state.inlineGiftID ? `<section class="gift-section"><div class="gift-section__heading"><h2>${escapeHtml(localizedText("Подарок в чате", "Gift in chat", "هدیه در چت"))}</h2><span>${escapeHtml(localizedText("После оплаты сообщение в чате обновится, и получатель сможет забрать подписку.", "After payment, the chat message will update so the recipient can claim the plan.", "پس از پرداخت، پیام چت برای دریافت اشتراک به‌روز می‌شود."))}</span></div></section>` : `<section class="gift-section">
-				<div class="gift-section__heading"><h2 id="gift-recipient-heading">${escapeHtml(copy.giftRecipient)}</h2><span>${escapeHtml(copy.giftRecipientHint)}</span></div>
+				<div class="gift-section__heading"><h2 id="gift-recipient-heading">${escapeHtml(copy.giftRecipient)}</h2></div>
 				<label class="gift-username ${error ? "is-invalid" : ""}">
 					<span class="gift-username__prefix" aria-hidden="true">@</span>
-					<input type="text" inputmode="text" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="33" value="${escapeAttribute(state.giftUsernameDraft)}" placeholder="${escapeAttribute(copy.giftUsernamePlaceholder)}" data-input="gift-username" aria-label="${escapeAttribute(copy.giftRecipient)}" aria-describedby="gift-username-help">
+					<input type="text" inputmode="text" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="33" value="${escapeAttribute(state.giftUsernameDraft)}" placeholder="${escapeAttribute(copy.giftUsernamePlaceholder)}" data-input="gift-username" aria-label="${escapeAttribute(copy.giftRecipient)}" aria-describedby="gift-username-help" aria-invalid="${Boolean(error)}">
 				</label>
 				<div class="gift-field-help ${error ? "is-error" : ""}" id="gift-username-help" aria-live="polite">${escapeHtml(error || copy.giftRecipientHint)}</div>
 			</section>`}
@@ -11926,11 +11959,11 @@ function renderPayModal() {
 	const deviceOnly = state.payModalContext === "device-pack";
 	const trafficOnly = state.payModalContext === "traffic-pack";
 	const plan = deviceOnly || trafficOnly ? null : (state.currentPage === "gift" ? getSelectedGiftPlan() : getSelectedPlan());
-	const pack = deviceOnly ? getSelectedDevicePack() : null;
+	const pack = deviceOnly ? getSelectedDevicePack(true) : null;
 	const trafficPack = trafficOnly ? getSelectedTrafficPack() : null;
 	const closeLabel = localizedText("Закрыть способы оплаты", "Close payment methods", "بستن روش‌های پرداخت");
 	const packHint = pack ? `<p class="device-pack-pay-hint">${escapeHtml(devicePackTitle(pack.devices))} · ${escapeHtml(formatShortDateLabel(new Date(devicePackExpiry()).toISOString(), state.locale))}</p>` : trafficPack ? `<p class="device-pack-pay-hint">${escapeHtml(trafficPackTitle(trafficPack.trafficGb))} · ${localizedText("Без сброса", "No reset", "بدون بازنشانی")}</p>` : "";
-	return `<div class="modal modal--payment-methods open ${modalStateClass("pay")}" role="dialog" aria-modal="true" aria-labelledby="pay-modal-title"><button class="modal__backdrop" type="button" data-action="close-pay-modal" aria-label="${escapeAttribute(closeLabel)}"></button><div class="modal__sheet"><div class="modal__header"><div class="modal__title" id="pay-modal-title">${copy.choosePaymentMethod}</div><button class="header__btn" type="button" data-action="close-pay-modal" aria-label="${escapeAttribute(closeLabel)}">${icon("close")}</button></div>${packHint}<div class="menu-list">${getAvailableMethods(plan).map((method) => `<button class="pay-row ${state.paymentMethod === method.id ? "selected" : ""}" type="button" data-action="select-pay-method" data-value="${method.id}" data-selection-feedback aria-pressed="${state.paymentMethod === method.id}"><span class="pay-row__icon pay-row__icon--brand">${renderPaymentMethodLogo(method)}</span><span class="pay-row__copy"><strong>${escapeHtml(method.label)}</strong><span>${escapeHtml(deviceOnly || trafficOnly ? `${method.hint} · ${method.id === "stars" ? `${formatNumber(deviceOnly ? devicePackPrice(pack, method.id) : trafficPackPrice(trafficPack, method.id), state.locale)} Stars` : formatCurrency(deviceOnly ? devicePackPrice(pack, method.id) : trafficPackPrice(trafficPack, method.id), state.locale)}` : method.hint)}</span></span><span class="pay-row__check">${state.paymentMethod === method.id ? icon("check") : ""}</span></button>`).join("") || `<div class="note">${copy.paymentUnavailable}</div>`}</div></div></div>`;
+	return `<div class="modal modal--payment-methods open ${modalStateClass("pay")}" role="dialog" aria-modal="true" aria-labelledby="pay-modal-title"><button class="modal__backdrop" type="button" data-action="close-pay-modal" aria-label="${escapeAttribute(closeLabel)}"></button><div class="modal__sheet"><div class="modal__header"><div class="modal__title" id="pay-modal-title">${copy.choosePaymentMethod}</div><button class="header__btn" type="button" data-action="close-pay-modal" aria-label="${escapeAttribute(closeLabel)}">${icon("close")}</button></div>${packHint}<div class="menu-list">${getAvailableMethods(plan, deviceOnly).map((method) => `<button class="pay-row ${state.paymentMethod === method.id ? "selected" : ""}" type="button" data-action="select-pay-method" data-value="${method.id}" data-selection-feedback aria-pressed="${state.paymentMethod === method.id}"><span class="pay-row__icon pay-row__icon--brand">${renderPaymentMethodLogo(method)}</span><span class="pay-row__copy"><strong>${escapeHtml(method.label)}</strong><span>${escapeHtml(deviceOnly || trafficOnly ? `${method.hint} · ${method.id === "stars" ? `${formatNumber(deviceOnly ? devicePackPrice(pack, method.id) : trafficPackPrice(trafficPack, method.id), state.locale)} Stars` : formatCurrency(deviceOnly ? devicePackPrice(pack, method.id) : trafficPackPrice(trafficPack, method.id), state.locale)}` : method.hint)}</span></span><span class="pay-row__check">${state.paymentMethod === method.id ? icon("check") : ""}</span></button>`).join("") || `<div class="note">${copy.paymentUnavailable}</div>`}</div></div></div>`;
 }
 
 function renderP2PMenu() {
@@ -11940,7 +11973,7 @@ function renderP2PMenu() {
 	const context = state.p2pContext || {};
 	const giftMode = context.mode === "gift";
 	const plan = giftMode ? getSelectedGiftPlan() : getSelectedPlan();
-	const pack = giftMode ? null : getSelectedDevicePack();
+	const pack = giftMode ? null : getSelectedDevicePack(context.deviceOnly);
 	const trafficPack = giftMode ? null : getSelectedTrafficPack();
 	const amount = giftMode
 		? formatGiftPlanPrice(plan)
@@ -12898,11 +12931,14 @@ function bindRootActions() {
 			if (action === "admin-layout-layer-front") return moveSelectedAdminLayoutLayer(1);
 			if (action === "admin-remove-empty-card") return removeSelectedAdminEmptyCard();
 			if (action === "admin-plan-exit") return exitAdminPlanEditor();
-			if (action === "open-device-packs") { state.devicePackModalOpen = true; render({ preserveScroll: true }); return; }
+			if (action === "open-device-packs") { state.devicePackDraftId = state.selectedDevicePackId; state.devicePackModalOpen = true; render({ preserveScroll: true }); return; }
 			if (action === "close-device-packs") return requestModalClose("device-packs", () => { state.devicePackModalOpen = false; });
-			if (action === "select-device-pack") { state.selectedDevicePackId = value; haptic("light"); render({ preserveScroll: true }); return; }
+			if (action === "select-device-pack") { state.devicePackDraftId = value; haptic("light"); render({ preserveScroll: true }); return; }
 			if (action === "clear-device-pack") { state.selectedDevicePackId = ""; render({ preserveScroll: true }); return; }
-			if (action === "continue-device-pack") return requestModalClose("device-packs", () => { state.devicePackModalOpen = false; });
+			if (action === "continue-device-pack") return requestModalClose("device-packs", () => {
+				state.selectedDevicePackId = state.devicePackDraftId;
+				state.devicePackModalOpen = false;
+			});
 			if (action === "buy-device-pack") return openDevicePackPaymentMethods();
 			if (action === "open-traffic-packs") { state.trafficPackModalOpen = true; render({ preserveScroll: true }); return; }
 			if (action === "close-traffic-packs") return requestModalClose("traffic-packs", () => { state.trafficPackModalOpen = false; });
@@ -12997,7 +13033,15 @@ function bindRootActions() {
       if (action === "admin-delete-review") return await deleteAdminReview(Number(value));
       if (action === "open-devices-modal") { state.devicesModalOpen = true; state.devicesTab = "active"; closeDeviceEditor(); render(); return; }
       if (action === "close-devices-modal") return requestModalClose("devices", () => { state.devicesModalOpen = false; closeDeviceEditor(); });
-      if (action === "devices-tab") { state.devicesTab = value === "blocked" ? "blocked" : "active"; closeDeviceEditor(); render(); return; }
+      if (action === "devices-tab") {
+        const tab = value === "blocked" ? "blocked" : "active";
+        if (state.devicesTab === tab) return;
+        state.devicesTab = tab;
+        closeDeviceEditor();
+        render();
+        if (!reducedMotionMedia?.matches) app.querySelectorAll(".device-tabs ~ :is(.device-list, .device-empty, .device-controls-hint)").forEach(node => node.classList.add("tab-content-enter"));
+        return;
+      }
       if (action === "device-close-editor") { closeDeviceEditor(); render(); return; }
       if (action === "device-edit-limit") {
         const device = state.data?.subscription?.devices?.find((d) => d.hwid === value);
@@ -13041,7 +13085,7 @@ function bindRootActions() {
 			state.setupPlatformMenuOpen = opening;
 			haptic("light");
 			render({ preserveScroll: true });
-			queueMicrotask(() => app.querySelector(opening ? ".setup-platform-option.is-selected" : ".setup-platform-trigger")?.focus());
+			if (event.detail === 0) queueMicrotask(() => app.querySelector(opening ? ".setup-platform-option.is-selected" : ".setup-platform-trigger")?.focus());
 			return;
 		}
 		if (action === "select-setup-platform") {
@@ -13050,7 +13094,7 @@ function bindRootActions() {
 			state.setupPlatformMenuOpen = false;
 			haptic("light");
 			render({ preserveScroll: true });
-			queueMicrotask(() => app.querySelector(".setup-platform-trigger")?.focus());
+			if (event.detail === 0) queueMicrotask(() => app.querySelector(".setup-platform-trigger")?.focus());
 			return;
 		}
 		if (action === "open-setup-app") return openSelectedSetupApp();
@@ -13059,6 +13103,13 @@ function bindRootActions() {
         if (!selectedPlan || state.selectedPlanId === planKey(selectedPlan)) return;
         state.selectedPlanId = planKey(selectedPlan);
         state.selectedPlanMonths = selectedPlan.months;
+        if (selectedPlan.deviceLimitCount === 0 && state.selectedDevicePackId) {
+          state.selectedDevicePackId = "";
+          ensureSelections();
+          haptic("light");
+          render();
+          return;
+        }
         ensureSelections();
         haptic("light");
         if (!syncSelectedPlanUI()) render();
@@ -13094,7 +13145,7 @@ function bindRootActions() {
 		const deviceOnly = state.payModalContext === "device-pack";
 		const trafficOnly = state.payModalContext === "traffic-pack";
 		const plan = deviceOnly || trafficOnly ? null : (state.currentPage === "gift" ? getSelectedGiftPlan() : getSelectedPlan());
-		if (!getAvailableMethods(plan).some((method) => method.id === value)) return;
+		if (!getAvailableMethods(plan, deviceOnly).some((method) => method.id === value)) return;
         state.paymentMethod = value;
         writeSetting(STORAGE_KEYS.payMethod, value);
 		return requestModalClose("pay", () => {
@@ -13807,7 +13858,7 @@ function bindRootActions() {
 			return;
 		}
 		if (inputKey === "gift-username") {
-			const cleaned = String(target.value || "").replace(/\s+/g, "").replace(/^@{2,}/, "@");
+			const cleaned = String(target.value || "").replace(/\s+/g, "").replace(/^@+/, "");
 			state.giftUsernameDraft = cleaned;
 			if (target.value !== cleaned) target.value = cleaned;
 			state.giftValidation = "";
@@ -13816,9 +13867,12 @@ function bindRootActions() {
 			const button = app.querySelector('[data-action="start-gift-payment"]');
 			if (button) button.disabled = !/^[a-z0-9_]{5,32}$/.test(username) || username === own || !getSelectedGiftPlan() || !getSelectedPaymentMethod() || Boolean(state.giftBusy) || Boolean(giftBalancePayment()?.insufficient);
 			const help = app.querySelector("#gift-username-help");
-			if (help && username === own) {
-				help.textContent = t().giftSelf;
-				help.classList.add("is-error");
+			const self = Boolean(username && username === own);
+			target.setAttribute("aria-invalid", String(self));
+			target.closest(".gift-username")?.classList.toggle("is-invalid", self);
+			if (help) {
+				help.textContent = self ? t().giftSelf : t().giftRecipientHint;
+				help.classList.toggle("is-error", self);
 			}
 			return;
 		}
@@ -18427,7 +18481,8 @@ function updateCheckoutPriceDom() {
   const payLabel = freeCheckout
 		? localizedText("Получить бесплатно", "Get for free", "دریافت رایگان")
     : plan ? `${t().pay} ${formatCheckoutPrice(plan, pack, method?.id)}` : t().pay;
-  action.disabled = Boolean(state.busyMethod);
+  action.disabled = Boolean(!plan || (!freeCheckout && !method) || state.busyMethod || state.adminPlanEditing);
+  action.setAttribute("aria-disabled", String(action.disabled));
 	let label = action.querySelector("[data-price-transition]");
 	if (!label) {
 		action.innerHTML = `${icon(state.busyMethod ? "refresh" : "cart")}<span data-price-transition>${escapeHtml(payLabel)}</span>`;
@@ -18581,7 +18636,7 @@ async function submitP2PPayment() {
 	const context = state.p2pContext || {};
 	const giftMode = context.mode === "gift";
 	const plan = giftMode ? getSelectedGiftPlan() : getSelectedPlan();
-	const devicePack = giftMode ? null : getSelectedDevicePack();
+	const devicePack = giftMode ? null : getSelectedDevicePack(context.deviceOnly);
 	const trafficPack = giftMode ? null : getSelectedTrafficPack();
 	if (!plan && !context.deviceOnly && !context.trafficOnly) return;
 	state.p2pBusy = true;
@@ -18629,10 +18684,10 @@ async function submitP2PPayment() {
 
 async function startPayment({ deviceOnly = false, trafficOnly = false } = {}) {
   const plan = getSelectedPlan();
-  const devicePack = getSelectedDevicePack();
+  const devicePack = getSelectedDevicePack(deviceOnly);
   const trafficPack = getSelectedTrafficPack();
 	if (!deviceOnly && !trafficOnly && trafficPack && Number(plan?.trafficLimitBytes || 0) <= 0) return showToast(localizedText("В этом тарифе трафик уже безлимитный", "This plan already has unlimited traffic", "این تعرفه ترافیک نامحدود دارد"), "danger");
-  const selectedMethod = getSelectedPaymentMethod();
+  const selectedMethod = getSelectedPaymentMethod(deviceOnly);
   const method = selectedMethod?.id || "";
   const recurringEligible = !deviceOnly && !trafficOnly && recurringCheckoutEligible(selectedMethod, plan, devicePack, trafficPack);
   const freeCheckout = Boolean(!deviceOnly && !trafficOnly && plan && Number(plan.priceRub || 0) === 0 && Number(plan.priceStars || 0) === 0 && !devicePack && !trafficPack);
@@ -19925,10 +19980,10 @@ function formatGiftPlanPrice(plan) {
 	return formatCurrency(amount, state.locale);
 }
 
-function getAvailableMethods(plan = getSelectedPlan()) {
+function getAvailableMethods(plan = getSelectedPlan(), deviceOnly = false) {
 	const gift = state.currentPage === "gift";
-	const pack = gift ? null : getSelectedDevicePack();
-	const trafficPack = gift ? null : getSelectedTrafficPack();
+	const pack = gift ? null : getSelectedDevicePack(deviceOnly);
+	const trafficPack = gift || deviceOnly ? null : getSelectedTrafficPack();
 	return getConfiguredPaymentMethods()
 		.filter((method) => !gift || paymentMethodBase(method.id) !== "balance" || Number(plan?.priceRub || 0) > 0)
 		.filter((method) => method.id !== "stars" || Number(plan?.priceStars || 0) + Number(pack?.priceStars || 0) + Number(trafficPack?.priceStars || 0) > 0);
@@ -19993,9 +20048,9 @@ function moveAdminPaymentMethod(id, direction) {
 	});
 }
 
-function getSelectedPaymentMethod() {
+function getSelectedPaymentMethod(deviceOnly = false) {
 	const plan = state.currentPage === "gift" ? getSelectedGiftPlan() : getSelectedPlan();
-  const methods = getAvailableMethods(plan);
+  const methods = getAvailableMethods(deviceOnly ? null : plan, deviceOnly);
   return methods.find((method) => method.id === state.paymentMethod) || methods[0] || null;
 }
 
